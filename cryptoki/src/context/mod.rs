@@ -91,7 +91,23 @@ impl Pkcs11 {
         unsafe {
             let pkcs11_lib =
                 cryptoki_sys::Pkcs11::new(filename.as_ref()).map_err(Error::LibraryLoading)?;
-            Self::_new(pkcs11_lib)
+            Self::_new(pkcs11_lib, None)
+        }
+    }
+
+    /// Like [`Pkcs11::new`], but asks the module for its `"PKCS 11"` interface of exactly this version instead of its default one.
+    ///
+    /// A module may offer PKCS #11 3.2 and still name 2.40 as its default. [`Pkcs11::new`] takes the default, so the functions added
+    /// after 2.40 (for example `C_EncapsulateKey`) are then reachable only this way. There is no fallback: if the module does not offer
+    /// the version, or hands out a table of another version, this returns an error.
+    pub fn new_with_interface_version<P>(filename: P, major: u8, minor: u8) -> Result<Self>
+    where
+        P: AsRef<Path>,
+    {
+        unsafe {
+            let pkcs11_lib =
+                cryptoki_sys::Pkcs11::new(filename.as_ref()).map_err(Error::LibraryLoading)?;
+            Self::_new(pkcs11_lib, Some((major, minor)))
         }
     }
 
@@ -103,33 +119,36 @@ impl Pkcs11 {
             #[cfg(windows)]
             let this_lib = libloading::os::windows::Library::this()?;
             let pkcs11_lib = cryptoki_sys::Pkcs11::from_library(this_lib)?;
-            Self::_new(pkcs11_lib)
+            Self::_new(pkcs11_lib, None)
         }
     }
 
-    unsafe fn _new(pkcs11_lib: cryptoki_sys::Pkcs11) -> Result<Self> {
+    unsafe fn _new(pkcs11_lib: cryptoki_sys::Pkcs11, wanted: Option<(u8, u8)>) -> Result<Self> {
         /* First try the 3.* API to get default interface. It might have some more functions than
          * the 2.40 API */
         let mut interface: *mut cryptoki_sys::CK_INTERFACE = ptr::null_mut();
         if pkcs11_lib.C_GetInterface.is_ok() {
+            // NULL name and version mean "your default interface"
+            let mut name = *b"PKCS 11\0";
+            let mut version =
+                wanted.map(|(major, minor)| cryptoki_sys::CK_VERSION { major, minor });
+            let (name_ptr, version_ptr) = match version.as_mut() {
+                Some(version) => (name.as_mut_ptr(), version as *mut cryptoki_sys::CK_VERSION),
+                None => (ptr::null_mut(), ptr::null_mut()),
+            };
             let mut fn_supported = true;
-            Rv::from(pkcs11_lib.C_GetInterface(
-                ptr::null_mut(),
-                ptr::null_mut(),
-                &mut interface,
-                0,
-            ))
-            .into_result(Function::GetInterface)
-            .or_else(|err| {
-                // Catch the case where the function is implemented but is
-                // only a shim that returns a function not supported error.
-                if matches!(err, Error::Pkcs11(RvError::FunctionNotSupported, _)) {
-                    fn_supported = false;
-                    Ok(())
-                } else {
-                    Err(err)
-                }
-            })?;
+            Rv::from(pkcs11_lib.C_GetInterface(name_ptr, version_ptr, &mut interface, 0))
+                .into_result(Function::GetInterface)
+                .or_else(|err| {
+                    // Catch the case where the function is implemented but is
+                    // only a shim that returns a function not supported error.
+                    if matches!(err, Error::Pkcs11(RvError::FunctionNotSupported, _)) {
+                        fn_supported = false;
+                        Ok(())
+                    } else {
+                        Err(err)
+                    }
+                })?;
 
             if fn_supported && !interface.is_null() {
                 let ifce: cryptoki_sys::CK_INTERFACE = *interface;
@@ -137,6 +156,9 @@ impl Pkcs11 {
                 let list_ptr: *mut cryptoki_sys::CK_FUNCTION_LIST =
                     ifce.pFunctionList as *mut cryptoki_sys::CK_FUNCTION_LIST;
                 let list: cryptoki_sys::CK_FUNCTION_LIST = *list_ptr;
+                if wanted.is_some_and(|w| w != (list.version.major, list.version.minor)) {
+                    return Err(Error::NotSupported);
+                }
                 if list.version.major >= 3 {
                     if list.version.minor >= 2 {
                         let list32_ptr: *mut cryptoki_sys::CK_FUNCTION_LIST_3_2 =
@@ -161,6 +183,11 @@ impl Pkcs11 {
             }
         }
 
+        // a version after 2.x that was asked for by name cannot come from C_GetFunctionList
+        if wanted.is_some_and(|(major, _)| major >= 3) {
+            return Err(Error::NotSupported);
+        }
+
         if pkcs11_lib.C_GetFunctionList.is_err() {
             return Err(Error::MissingSymbol("C_GetFunctionList"));
         }
@@ -168,10 +195,15 @@ impl Pkcs11 {
         Rv::from(pkcs11_lib.C_GetFunctionList(&mut list_ptr))
             .into_result(Function::GetFunctionList)?;
 
+        let list = *list_ptr;
+        if wanted.is_some_and(|w| w != (list.version.major, list.version.minor)) {
+            return Err(Error::NotSupported);
+        }
+
         Ok(Pkcs11 {
             impl_: Arc::new(Pkcs11Impl {
                 _pkcs11_lib: pkcs11_lib,
-                function_list: FunctionList::V2(v2tov3(*list_ptr)),
+                function_list: FunctionList::V2(v2tov3(list)),
             }),
         })
     }
