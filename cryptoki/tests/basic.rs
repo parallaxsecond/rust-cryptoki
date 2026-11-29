@@ -3,10 +3,11 @@
 mod common;
 
 use crate::common::{
-    get_firmware_version, get_pkcs11, is_fips, is_kryoptic, is_softhsm, SO_PIN, USER_PIN,
+    get_firmware_version, get_pkcs11, get_pkcs11_path, is_fips, is_kryoptic, is_softhsm, SO_PIN,
+    USER_PIN,
 };
 use common::init_pins;
-use cryptoki::context::{CInitializeFlags, Function};
+use cryptoki::context::{CInitializeFlags, Function, Pkcs11};
 use cryptoki::error::{Error, RvError};
 use cryptoki::mechanism::aead::{GcmMessageParams, GcmParams, GeneratorFunction};
 use cryptoki::mechanism::eddsa::{EddsaParams, EddsaSignatureScheme};
@@ -4966,4 +4967,13 @@ fn get_attributes_test() -> TestResult {
     session.destroy_object(private)?;
 
     Ok(())
+}
+
+#[test]
+#[serial]
+fn new_with_interface_version_refuses_a_version_that_is_not_offered() {
+    // no module has these versions: the answer is an error, never a silent other table
+    let path = get_pkcs11_path();
+    assert!(Pkcs11::new_with_interface_version(&path, 99, 0).is_err());
+    assert!(Pkcs11::new_with_interface_version(&path, 2, 99).is_err());
 }

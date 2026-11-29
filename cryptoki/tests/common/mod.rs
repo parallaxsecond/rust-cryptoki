@@ -14,7 +14,7 @@ pub static USER_PIN: &str = "fedcba123456";
 // The default SO pin
 pub static SO_PIN: &str = "abcdef654321";
 
-fn get_pkcs11_path() -> String {
+pub fn get_pkcs11_path() -> String {
     env::var("TEST_PKCS11_MODULE")
         .unwrap_or_else(|_| "/usr/local/lib/softhsm/libsofthsm2.so".to_string())
 }
