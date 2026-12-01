@@ -1094,6 +1094,11 @@ fn derive_key_concatenation_key_and_data() -> TestResult {
         Attribute::KeyType(KeyType::GENERIC_SECRET),
         Attribute::Value(data_value[..3].to_vec()),
         Attribute::Derive(true),
+        // The derived key must be readable so the test can check its value, and
+        // these mechanisms never make a derived key less protected than its base
+        // key, so the base key must not be sensitive and must be extractable.
+        Attribute::Sensitive(false),
+        Attribute::Extractable(true),
     ];
 
     let key = session.create_object(&key_template)?;
@@ -1177,6 +1182,11 @@ fn derive_key_xor_key_and_data() -> TestResult {
         Attribute::KeyType(KeyType::GENERIC_SECRET),
         Attribute::Value(data_value.to_vec()),
         Attribute::Derive(true),
+        // The derived key must be readable so the test can check its value, and
+        // these mechanisms never make a derived key less protected than its base
+        // key, so the base key must not be sensitive and must be extractable.
+        Attribute::Sensitive(false),
+        Attribute::Extractable(true),
     ];
 
     let key = session.create_object(&key_template)?;
@@ -1239,6 +1249,11 @@ fn derive_key_extract_from_key() -> TestResult {
         Attribute::KeyType(KeyType::GENERIC_SECRET),
         Attribute::Value(data_value.to_vec()),
         Attribute::Derive(true),
+        // The derived key must be readable so the test can check its value, and
+        // these mechanisms never make a derived key less protected than its base
+        // key, so the base key must not be sensitive and must be extractable.
+        Attribute::Sensitive(false),
+        Attribute::Extractable(true),
     ];
 
     let key = session.create_object(&key_template)?;
