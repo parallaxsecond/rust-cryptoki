@@ -185,8 +185,7 @@ impl<'a> PkcsOaepParams<'a> {
 #[cfg_attr(windows, repr(packed))]
 pub struct RsaAesKeyWrapParams<'a> {
     aes_key_bits: Ulong,
-    oaep_params: *const PkcsOaepParams<'a>,
-    _marker: PhantomData<&'a PkcsOaepParams<'a>>,
+    oaep_params: &'a PkcsOaepParams<'a>,
 }
 
 impl<'a> RsaAesKeyWrapParams<'a> {
@@ -195,7 +194,6 @@ impl<'a> RsaAesKeyWrapParams<'a> {
         RsaAesKeyWrapParams {
             aes_key_bits,
             oaep_params: oaep,
-            _marker: PhantomData,
         }
     }
 }
