@@ -131,10 +131,7 @@ impl Pkcs11 {
         if pkcs11_lib.C_GetInterface.is_ok() {
             // NULL version means "your default interface"; with a version the module must return an interface of exactly that version (PKCS #11 3.x,
             // C_GetInterface). No name is given, as for the default interface.
-            let mut version = wanted.map(|v| cryptoki_sys::CK_VERSION {
-                major: v.major(),
-                minor: v.minor(),
-            });
+            let mut version = wanted.map(cryptoki_sys::CK_VERSION::from);
             let version_ptr = version
                 .as_mut()
                 .map_or(ptr::null_mut(), |v| v as *mut cryptoki_sys::CK_VERSION);
