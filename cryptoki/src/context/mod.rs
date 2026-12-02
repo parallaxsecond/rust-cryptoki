@@ -30,6 +30,7 @@ pub use locking::*;
 
 use crate::error::RvError;
 use crate::error::{Error, Result, Rv};
+use crate::types::Version;
 
 use std::fmt;
 use std::path::Path;
@@ -100,14 +101,14 @@ impl Pkcs11 {
     /// A module may offer PKCS #11 3.2 and still name 2.40 as its default. [`Pkcs11::new`] takes the default, so the functions added
     /// after 2.40 (for example `C_EncapsulateKey`) are then reachable only this way. There is no fallback: if the module does not offer
     /// the version, or hands out a table of another version, this returns an error.
-    pub fn new_with_interface_version<P>(filename: P, major: u8, minor: u8) -> Result<Self>
+    pub fn new_with_interface_version<P>(filename: P, version: Version) -> Result<Self>
     where
         P: AsRef<Path>,
     {
         unsafe {
             let pkcs11_lib =
                 cryptoki_sys::Pkcs11::new(filename.as_ref()).map_err(Error::LibraryLoading)?;
-            Self::_new(pkcs11_lib, Some((major, minor)))
+            Self::_new(pkcs11_lib, Some(version))
         }
     }
 
@@ -123,21 +124,22 @@ impl Pkcs11 {
         }
     }
 
-    unsafe fn _new(pkcs11_lib: cryptoki_sys::Pkcs11, wanted: Option<(u8, u8)>) -> Result<Self> {
+    unsafe fn _new(pkcs11_lib: cryptoki_sys::Pkcs11, wanted: Option<Version>) -> Result<Self> {
         /* First try the 3.* API to get default interface. It might have some more functions than
          * the 2.40 API */
         let mut interface: *mut cryptoki_sys::CK_INTERFACE = ptr::null_mut();
         if pkcs11_lib.C_GetInterface.is_ok() {
-            // NULL name and version mean "your default interface"
-            let mut name = *b"PKCS 11\0";
-            let mut version =
-                wanted.map(|(major, minor)| cryptoki_sys::CK_VERSION { major, minor });
-            let (name_ptr, version_ptr) = match version.as_mut() {
-                Some(version) => (name.as_mut_ptr(), version as *mut cryptoki_sys::CK_VERSION),
-                None => (ptr::null_mut(), ptr::null_mut()),
-            };
+            // NULL version means "your default interface"; with a version the module must return an interface of exactly that version (PKCS #11 3.x,
+            // C_GetInterface). No name is given, as for the default interface.
+            let mut version = wanted.map(|v| cryptoki_sys::CK_VERSION {
+                major: v.major(),
+                minor: v.minor(),
+            });
+            let version_ptr = version
+                .as_mut()
+                .map_or(ptr::null_mut(), |v| v as *mut cryptoki_sys::CK_VERSION);
             let mut fn_supported = true;
-            Rv::from(pkcs11_lib.C_GetInterface(name_ptr, version_ptr, &mut interface, 0))
+            Rv::from(pkcs11_lib.C_GetInterface(ptr::null_mut(), version_ptr, &mut interface, 0))
                 .into_result(Function::GetInterface)
                 .or_else(|err| {
                     // Catch the case where the function is implemented but is
@@ -156,7 +158,9 @@ impl Pkcs11 {
                 let list_ptr: *mut cryptoki_sys::CK_FUNCTION_LIST =
                     ifce.pFunctionList as *mut cryptoki_sys::CK_FUNCTION_LIST;
                 let list: cryptoki_sys::CK_FUNCTION_LIST = *list_ptr;
-                if wanted.is_some_and(|w| w != (list.version.major, list.version.minor)) {
+                if wanted.is_some_and(|w| {
+                    (w.major(), w.minor()) != (list.version.major, list.version.minor)
+                }) {
                     return Err(Error::NotSupported);
                 }
                 if list.version.major >= 3 {
@@ -184,7 +188,7 @@ impl Pkcs11 {
         }
 
         // a version after 2.x that was asked for by name cannot come from C_GetFunctionList
-        if wanted.is_some_and(|(major, _)| major >= 3) {
+        if wanted.is_some_and(|w| w.major() >= 3) {
             return Err(Error::NotSupported);
         }
 
@@ -196,7 +200,9 @@ impl Pkcs11 {
             .into_result(Function::GetFunctionList)?;
 
         let list = *list_ptr;
-        if wanted.is_some_and(|w| w != (list.version.major, list.version.minor)) {
+        if wanted
+            .is_some_and(|w| (w.major(), w.minor()) != (list.version.major, list.version.minor))
+        {
             return Err(Error::NotSupported);
         }
 
