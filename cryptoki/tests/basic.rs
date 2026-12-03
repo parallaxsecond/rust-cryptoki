@@ -1735,27 +1735,24 @@ fn wrap_and_unwrap_key_oaep() {
 
 #[test]
 #[serial]
-fn wrap_and_unwrap_key_rsa_aes() {
+fn wrap_and_unwrap_key_rsa_aes() -> TestResult {
     let (pkcs11, slot) = init_pins();
 
-    // kryoptic, for one, does not implement it
+    // kryoptic, for one, does not implement it yet: https://github.com/latchset/kryoptic/pull/480
     if !pkcs11
-        .get_mechanism_list(slot)
-        .unwrap()
+        .get_mechanism_list(slot)?
         .contains(&MechanismType::RSA_AES_KEY_WRAP)
     {
         eprintln!("Skipping test: the token does not offer CKM_RSA_AES_KEY_WRAP");
-        pkcs11.finalize().unwrap();
-        return;
+        pkcs11.finalize()?;
+        return Ok(());
     }
 
     // open a session
-    let session = pkcs11.open_rw_session(slot).unwrap();
+    let session = pkcs11.open_rw_session(slot)?;
 
     // log in the session
-    session
-        .login(UserType::User, Some(&AuthPin::new(USER_PIN.into())))
-        .unwrap();
+    session.login(UserType::User, Some(&AuthPin::new(USER_PIN.into())))?;
 
     let key_to_be_wrapped_template = vec![
         Attribute::Token(true),
@@ -1766,18 +1763,15 @@ fn wrap_and_unwrap_key_rsa_aes() {
     ];
 
     // generate a secret key that will be wrapped
-    let key_to_be_wrapped = session
-        .generate_key(&Mechanism::AesKeyGen, &key_to_be_wrapped_template)
-        .unwrap();
+    let key_to_be_wrapped =
+        session.generate_key(&Mechanism::AesKeyGen, &key_to_be_wrapped_template)?;
 
     // AesEcb input length must be a multiple of 16
-    let encrypted_with_original = session
-        .encrypt(
-            &Mechanism::AesEcb,
-            key_to_be_wrapped,
-            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-        )
-        .unwrap();
+    let encrypted_with_original = session.encrypt(
+        &Mechanism::AesEcb,
+        key_to_be_wrapped,
+        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    )?;
 
     // pub key template
     let pub_key_template = vec![
@@ -1790,15 +1784,13 @@ fn wrap_and_unwrap_key_rsa_aes() {
     ];
 
     // priv key template
-    let priv_key_template = vec![Attribute::Token(true), (Attribute::Unwrap(true))];
+    let priv_key_template = vec![Attribute::Token(true), Attribute::Unwrap(true)];
 
-    let (wrapping_key, unwrapping_key) = session
-        .generate_key_pair(
-            &Mechanism::RsaPkcsKeyPairGen,
-            &pub_key_template,
-            &priv_key_template,
-        )
-        .unwrap();
+    let (wrapping_key, unwrapping_key) = session.generate_key_pair(
+        &Mechanism::RsaPkcsKeyPairGen,
+        &pub_key_template,
+        &priv_key_template,
+    )?;
 
     let oaep = PkcsOaepParams::new(
         MechanismType::SHA1,
@@ -1807,42 +1799,38 @@ fn wrap_and_unwrap_key_rsa_aes() {
     );
     // a fresh 256-bit AES key, wrapped with RSA-OAEP, wraps the key with RFC 5649
     let params = RsaAesKeyWrapParams::new(256.into(), &oaep);
-    let wrapped_key = session
-        .wrap_key(
-            &Mechanism::RsaAesKeyWrap(params),
-            wrapping_key,
-            key_to_be_wrapped,
-        )
-        .unwrap();
+    let wrapped_key = session.wrap_key(
+        &Mechanism::RsaAesKeyWrap(params),
+        wrapping_key,
+        key_to_be_wrapped,
+    )?;
     // the OAEP block (the modulus length), then the 32-byte key padded and wrapped: 32 + 8
     assert_eq!(wrapped_key.len(), 256 + 40);
 
-    let unwrapped_key = session
-        .unwrap_key(
-            &Mechanism::RsaAesKeyWrap(params),
-            unwrapping_key,
-            &wrapped_key,
-            &[
-                Attribute::Token(true),
-                Attribute::Private(true),
-                Attribute::Encrypt(true),
-                Attribute::Class(ObjectClass::SECRET_KEY),
-                Attribute::KeyType(KeyType::AES),
-            ],
-        )
-        .unwrap();
+    let unwrapped_key = session.unwrap_key(
+        &Mechanism::RsaAesKeyWrap(params),
+        unwrapping_key,
+        &wrapped_key,
+        &[
+            Attribute::Token(true),
+            Attribute::Private(true),
+            Attribute::Encrypt(true),
+            Attribute::Class(ObjectClass::SECRET_KEY),
+            Attribute::KeyType(KeyType::AES),
+        ],
+    )?;
 
-    let encrypted_with_unwrapped = session
-        .encrypt(
-            &Mechanism::AesEcb,
-            unwrapped_key,
-            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-        )
-        .unwrap();
+    let encrypted_with_unwrapped = session.encrypt(
+        &Mechanism::AesEcb,
+        unwrapped_key,
+        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    )?;
     assert_eq!(encrypted_with_original, encrypted_with_unwrapped);
 
-    session.close().unwrap();
-    pkcs11.finalize().unwrap();
+    session.close()?;
+    pkcs11.finalize()?;
+
+    Ok(())
 }
 
 #[test]

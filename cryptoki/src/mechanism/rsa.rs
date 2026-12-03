@@ -196,6 +196,22 @@ impl<'a> RsaAesKeyWrapParams<'a> {
             oaep_params: oaep,
         }
     }
+
+    /// The length in bits of the fresh AES key.
+    pub fn aes_key_bits(&self) -> Ulong {
+        self.aes_key_bits
+    }
+
+    /// The OAEP parameters the fresh AES key is wrapped with.
+    pub fn oaep_params(&self) -> &'a PkcsOaepParams<'a> {
+        self.oaep_params
+    }
+}
+
+impl<'a> From<RsaAesKeyWrapParams<'a>> for Mechanism<'a> {
+    fn from(params: RsaAesKeyWrapParams<'a>) -> Self {
+        Mechanism::RsaAesKeyWrap(params)
+    }
 }
 
 impl<'a> From<PkcsOaepParams<'a>> for Mechanism<'a> {
