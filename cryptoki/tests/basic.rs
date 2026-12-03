@@ -4973,8 +4973,8 @@ fn get_attributes_test() -> TestResult {
 #[serial]
 fn new_with_interface_version_gives_a_working_context_for_the_version_the_module_reports(
 ) -> TestResult {
-    // The version the module itself reports is one it must be able to hand out by name. On a module that has `C_GetInterface` this asks for it with no interface
-    // name; a module that has none (SoftHSM2) goes through `C_GetFunctionList`.
+    // The version the module itself reports is one it must be able to hand out when asked for it. On a module that has `C_GetInterface` this asks for it with no
+    // interface name; a module that has none (SoftHSM2) goes through `C_GetFunctionList`.
     let path = get_pkcs11_path();
     let default = Pkcs11::new(&path)?;
     default.initialize(CInitializeArgs::new(CInitializeFlags::OS_LOCKING_OK))?;
