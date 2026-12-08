@@ -81,28 +81,28 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to encrypt data
     ///
-    /// See [`Session::encrypt`]
+    /// See [`Session::encrypt`].
     pub fn encrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::ENCRYPT)
     }
 
     /// True if the mechanism can be used to decrypt encrypted data
     ///
-    /// See [`Session::decrypt`]
+    /// See [`Session::decrypt`].
     pub fn decrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::DECRYPT)
     }
 
     /// True if the mechanism can be used to digest a message
     ///
-    /// See [`Session::digest`]
+    /// See [`Session::digest`].
     pub fn digest(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::DIGEST)
     }
 
     /// True if the mechanism can be used to digitally sign data
     ///
-    /// See [`Session::sign`]
+    /// See [`Session::sign`].
     pub fn sign(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::SIGN)
     }
@@ -117,7 +117,7 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to verify a digital signature
     ///
-    /// See [`Session::verify`]
+    /// See [`Session::verify`].
     pub fn verify(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::VERIFY)
     }
@@ -132,35 +132,35 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to generate a secret key
     ///
-    /// See [`Session::generate_key`]
+    /// See [`Session::generate_key`].
     pub fn generate(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::GENERATE)
     }
 
     /// True if the mechanism can be used to generate a public/private key pair
     ///
-    /// See [`Session::generate_key_pair`]
+    /// See [`Session::generate_key_pair`].
     pub fn generate_key_pair(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::GENERATE_KEY_PAIR)
     }
 
     /// True if the mechanism can be used to wrap (encrypt) a key
     ///
-    /// See [`Session::wrap_key`]
+    /// See [`Session::wrap_key`].
     pub fn wrap(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::WRAP)
     }
 
     /// True if the mechanism can be used to unwrap (decrypt) a key
     ///
-    /// See [`Session::unwrap_key`]
+    /// See [`Session::unwrap_key`].
     pub fn unwrap(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::UNWRAP)
     }
 
     /// True if the mechanism can be used to derive a key from a base key
     ///
-    /// See [`Session::derive_key`]
+    /// See [`Session::derive_key`].
     pub fn derive(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::DERIVE)
     }
@@ -247,14 +247,14 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to encrypt messages
     ///
-    /// See [`Session::encrypt_message`]
+    /// See [`Session::encrypt_message`].
     pub fn message_encrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::MESSAGE_ENCRYPT)
     }
 
     /// True if the mechanism can be used to decrypt encrypted messages
     ///
-    /// See [`Session::decrypt_message`]
+    /// See [`Session::decrypt_message`].
     pub fn message_decrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::MESSAGE_DECRYPT)
     }
@@ -268,14 +268,14 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to encapsulate other keys
     ///
-    /// See [`Session::encapsulate_key`]
+    /// See [`Session::encapsulate_key`].
     pub fn encapsulate(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::ENCAPSULATE)
     }
 
     /// True if the mechanism can be used to decapsulate other keys
     ///
-    /// See [`Session::decapsulate_key`]
+    /// See [`Session::decapsulate_key`].
     pub fn decapsulate(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::DECAPSULATE)
     }
