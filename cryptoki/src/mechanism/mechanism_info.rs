@@ -81,14 +81,14 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to encrypt data
     ///
-    /// See [`Session::encrypt`](crate::session::Session::encrypt)
+    /// See [`Session::encrypt`]
     pub fn encrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::ENCRYPT)
     }
 
     /// True if the mechanism can be used to decrypt encrypted data
     ///
-    /// See [`Session::decrypt`](crate::session::Session::decrypt)
+    /// See [`Session::decrypt`]
     pub fn decrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::DECRYPT)
     }
@@ -102,7 +102,7 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to digitally sign data
     ///
-    /// See [`Session::sign`](crate::session::Session::sign)
+    /// See [`Session::sign`]
     pub fn sign(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::SIGN)
     }
@@ -117,7 +117,7 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to verify a digital signature
     ///
-    /// See [`Session::verify`](crate::session::Session::verify)
+    /// See [`Session::verify`]
     pub fn verify(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::VERIFY)
     }
@@ -247,14 +247,14 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to encrypt messages
     ///
-    /// See [`Session::encrypt_message`](crate::session::Session::encrypt_message)
+    /// See [`Session::encrypt_message`]
     pub fn message_encrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::MESSAGE_ENCRYPT)
     }
 
     /// True if the mechanism can be used to decrypt encrypted messages
     ///
-    /// See [`Session::decrypt`](crate::session::Session::decrypt_message)
+    /// See [`Session::decrypt_message`]
     pub fn message_decrypt(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::MESSAGE_DECRYPT)
     }
@@ -268,14 +268,14 @@ impl MechanismInfo {
 
     /// True if the mechanism can be used to encapsulate other keys
     ///
-    /// See [`Session::encapsulate_key`](crate::session::Session::encapsulate_key)
+    /// See [`Session::encapsulate_key`]
     pub fn encapsulate(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::ENCAPSULATE)
     }
 
     /// True if the mechanism can be used to decapsulate other keys
     ///
-    /// See [`Session::decapsulate_key`](crate::session::Session::decapsulate_key)
+    /// See [`Session::decapsulate_key`]
     pub fn decapsulate(&self) -> bool {
         self.flags.contains(MechanismInfoFlags::DECAPSULATE)
     }
