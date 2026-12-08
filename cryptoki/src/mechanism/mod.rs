@@ -31,7 +31,7 @@ use crate::mechanism::rsa::PkcsOaepParams;
 use crate::object::ObjectHandle;
 pub use mechanism_info::MechanismInfo;
 
-#[derive(Copy, Debug, Clone, PartialEq, Eq)]
+#[derive(Copy, Debug, Clone, PartialEq, Eq, Hash)]
 // transparent so that a vector of MechanismType should have the same layout than a vector of
 // CK_MECHANISM_TYPE.
 /// Type of a mechanism
@@ -1665,5 +1665,26 @@ impl MessageParam<'_> {
                 .try_into()
                 .expect("usize can not fit in CK_ULONG"),
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::MechanismType;
+    use std::collections::HashSet;
+
+    #[test]
+    fn mechanism_type_hash() {
+        let set: HashSet<MechanismType> = [
+            MechanismType::AES_KEY_GEN,
+            MechanismType::RSA_PKCS,
+            MechanismType::AES_KEY_GEN,
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(set.len(), 2);
+        assert!(set.contains(&MechanismType::AES_KEY_GEN));
+        assert!(set.contains(&MechanismType::RSA_PKCS));
+        assert!(!set.contains(&MechanismType::SHA256));
     }
 }
