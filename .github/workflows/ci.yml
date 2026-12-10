@@ -60,7 +60,7 @@ jobs:
           - riscv64gc-unknown-linux-gnu
         toolchain:
           - stable
-          - "1.77" # MSRV
+          - "1.85" # MSRV
     steps:
       - uses: actions/checkout@v4
       - name: Setup Rust toolchain
@@ -98,7 +98,7 @@ jobs:
           - aarch64-unknown-linux-gnu
         toolchain:
           - stable
-          - "1.77" # MSRV
+          - "1.85" # MSRV
         include:
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
