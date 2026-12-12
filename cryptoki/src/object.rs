@@ -922,7 +922,6 @@ impl Attribute {
             | Attribute::VerifyRecover(_)
             | Attribute::Wrap(_)
             | Attribute::WrapWithTrusted(_) => size_of::<bool>(),
-            Attribute::Base(_) => 1,
             Attribute::Application(bytes)
             | Attribute::Label(bytes)
             | Attribute::Url(bytes)
@@ -934,6 +933,7 @@ impl Attribute {
             | Attribute::ValidationProfile(bytes) => size_of::<CK_UTF8CHAR>() * bytes.len(),
             Attribute::AcIssuer(bytes) => bytes.len(),
             Attribute::AttrTypes(bytes) => bytes.len(),
+            Attribute::Base(bytes) => bytes.len(),
             Attribute::CertificateType(_) => size_of::<CK_CERTIFICATE_TYPE>(),
             Attribute::CheckValue(bytes) => bytes.len(),
             Attribute::Class(_) => size_of::<CK_OBJECT_CLASS>(),
