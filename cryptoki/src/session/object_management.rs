@@ -16,6 +16,31 @@ use std::num::NonZeroUsize;
 // Safety: the value provided (10) must be non-zero
 const MAX_OBJECT_COUNT: NonZeroUsize = unsafe { NonZeroUsize::new_unchecked(10) };
 
+/// Build an [`Attribute`] from a value a provider reported in `buffer`.
+///
+/// `ul_value_len` is written back by the provider, so it cannot be trusted:
+/// a broken or malicious module can report a length larger than the buffer
+/// it was given, and converting that directly would build a slice past the
+/// end of `buffer`. Reject any length that does not fit, and read through
+/// our own buffer pointer rather than the one in the returned template,
+/// which the provider could also have replaced.
+fn attribute_from_buffer(
+    type_: CK_ATTRIBUTE_TYPE,
+    ul_value_len: CK_ULONG,
+    buffer: &[u8],
+) -> Result<Attribute> {
+    let len: usize = ul_value_len.try_into().map_err(|_| Error::InvalidValue)?;
+    if len > buffer.len() {
+        return Err(Error::InvalidValue);
+    }
+    CK_ATTRIBUTE {
+        type_,
+        pValue: as_cptr!(buffer),
+        ulValueLen: len as CK_ULONG,
+    }
+    .try_into()
+}
+
 /// Iterator over object handles, in an active session.
 ///
 /// Used to iterate over the object handles returned by underlying calls to `C_FindObjects`.
@@ -653,20 +678,29 @@ impl Session {
 
         let mut results = Vec::new();
         for &idx in pass1_indices.iter() {
-            let attr = if let Some((ref template2, ref indices2)) = pass2_template_and_indices {
+            // The provider writes ulValueLen back in both passes, so
+            // validate it against the buffer we supplied before reading
+            // from that buffer, whichever pass satisfied the attribute.
+            let returned = if let Some((ref template2, ref indices2)) = pass2_template_and_indices {
                 if let Some(pos) = indices2.iter().position(|&i| i == idx) {
                     // attribute came from pass2
-                    template2[pos].try_into()?
+                    &template2[pos]
                 } else {
                     // attribute came from pass1
-                    template1[idx].try_into()?
+                    &template1[idx]
                 }
             } else {
                 // Only pass1 happened
-                template1[idx].try_into()?
+                &template1[idx]
             };
 
-            results.push(attr);
+            // Use the type we asked for, not the one in the returned
+            // template, for the same reason.
+            results.push(attribute_from_buffer(
+                attributes[idx].into(),
+                returned.ulValueLen,
+                &buffers[idx],
+            )?);
         }
 
         Ok(results)
@@ -687,5 +721,55 @@ impl Session {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attribute_from_buffer_accepts_lengths_that_fit() {
+        let buffer = b"12345678";
+        // Exact fit and a provider reporting a shorter value than the
+        // buffer it was given are both fine.
+        assert_eq!(
+            attribute_from_buffer(CKA_LABEL, 8, buffer).unwrap(),
+            Attribute::Label(b"12345678".to_vec())
+        );
+        assert_eq!(
+            attribute_from_buffer(CKA_LABEL, 3, buffer).unwrap(),
+            Attribute::Label(b"123".to_vec())
+        );
+        // Zero-length attributes are legitimate.
+        assert_eq!(
+            attribute_from_buffer(CKA_LABEL, 0, &[]).unwrap(),
+            Attribute::Label(Vec::new())
+        );
+    }
+
+    #[test]
+    fn attribute_from_buffer_rejects_lengths_past_the_buffer() {
+        // Regression test for #383: a provider reporting 72 bytes over an
+        // 8-byte buffer must not produce an out-of-bounds slice.
+        let buffer = b"12345678";
+        assert!(matches!(
+            attribute_from_buffer(CKA_LABEL, 72, buffer),
+            Err(Error::InvalidValue)
+        ));
+        assert!(matches!(
+            attribute_from_buffer(CKA_LABEL, 9, buffer),
+            Err(Error::InvalidValue)
+        ));
+        // CK_UNAVAILABLE_INFORMATION is filtered out by the caller; if it
+        // ever reaches here it must be rejected, not read.
+        assert!(matches!(
+            attribute_from_buffer(CKA_LABEL, CK_UNAVAILABLE_INFORMATION, buffer),
+            Err(Error::InvalidValue)
+        ));
+        assert!(matches!(
+            attribute_from_buffer(CKA_LABEL, 1, &[]),
+            Err(Error::InvalidValue)
+        ));
     }
 }
