@@ -653,20 +653,33 @@ impl Session {
 
         let mut results = Vec::new();
         for &idx in pass1_indices.iter() {
-            let attr = if let Some((ref template2, ref indices2)) = pass2_template_and_indices {
+            // The provider writes ulValueLen back in both passes, so
+            // validate it against the buffer we supplied before reading
+            // from that buffer, whichever pass satisfied the attribute.
+            let returned = if let Some((ref template2, ref indices2)) = pass2_template_and_indices {
                 if let Some(pos) = indices2.iter().position(|&i| i == idx) {
                     // attribute came from pass2
-                    template2[pos].try_into()?
+                    &template2[pos]
                 } else {
                     // attribute came from pass1
-                    template1[idx].try_into()?
+                    &template1[idx]
                 }
             } else {
                 // Only pass1 happened
-                template1[idx].try_into()?
+                &template1[idx]
             };
 
-            results.push(attr);
+            // The provider writes ulValueLen back; it must fit the
+            // buffer we gave it, otherwise converting would build a
+            // slice past the end of that buffer.
+            let len: usize = returned
+                .ulValueLen
+                .try_into()
+                .map_err(|_| Error::InvalidValue)?;
+            if len > buffers[idx].len() {
+                return Err(Error::InvalidValue);
+            }
+            results.push((*returned).try_into()?);
         }
 
         Ok(results)
