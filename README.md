@@ -16,6 +16,19 @@ Please check the [**Contribution
 Guidelines**](https://parallaxsecond.github.io/parsec-book/contributing/index.html) to know more
 about the contribution process.
 
+# AI policy
+
+This repository welcomes the use of AI-assisted contributions following the policy below. Its goal is to maintain rust-cryptoki as a nice
+place for open-source contribution.
+
+You should:
+
+* Indicate in your issue, PR description and commit message if an LLM was used.
+* Write issues, PR descriptions and messages yourself.
+* Be responsible for the code written with the LLM assistance.
+* Not list the specific LLM you used in a commit message metadata or trailers (e.g., `Signed-Off-By:`).
+This is to make clear that the responsibility of the code is only on you.
+
 # History
 
 This repository is based on [this original PR on rust-pkcs11](https://github.com/mheese/rust-pkcs11/pull/43).
