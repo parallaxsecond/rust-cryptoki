@@ -31,21 +31,30 @@ impl Pkcs11 {
         };
         Rv::from(rval).into_result(Function::GetSlotList)?;
 
+        // Retries are capped: a module that keeps answering CKR_BUFFER_TOO_SMALL
+        // would otherwise spin the caller forever.
+        const MAX_ATTEMPTS: usize = 10;
         let mut slots;
+        let mut attempt = 1;
         loop {
             slots = vec![0; slot_count as usize];
             let rval = unsafe {
                 get_pkcs11!(self, C_GetSlotList)(with_token, slots.as_mut_ptr(), &mut slot_count)
             };
-            // Account for a race condition between the call to get the
-            // slot_count and the last call in which the number of slots grew.
-            // In this case, slot_count will have been updated to the larger amount
-            // and we want to loop again with a resized buffer.
-            if !matches!(Rv::from(rval), Rv::Error(BufferTooSmall)) {
-                // Account for other possible error types
-                Rv::from(rval).into_result(Function::GetSlotList)?;
-                // Otherwise, we have a valid list to process
-                break;
+            match Rv::from(rval) {
+                // No slots fit in any buffer. p11-kit's client module answers
+                // CKR_BUFFER_TOO_SMALL with a count of 0 when there are none.
+                Rv::Error(BufferTooSmall) if slot_count == 0 => break,
+                // The number of slots grew since slot_count was read, and
+                // slot_count now holds the larger amount: retry with a buffer
+                // of that size.
+                Rv::Error(BufferTooSmall) if attempt < MAX_ATTEMPTS => attempt += 1,
+                // A valid list, or an error (CKR_BUFFER_TOO_SMALL included
+                // once the attempts run out).
+                rv => {
+                    rv.into_result(Function::GetSlotList)?;
+                    break;
+                }
             }
         }
         // Account for the same race condition, but with a shrinking slot_count
