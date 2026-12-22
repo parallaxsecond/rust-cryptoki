@@ -17,6 +17,93 @@ use cryptoki::types::AuthPin;
 use serial_test::serial;
 use testresult::TestResult;
 
+/// Verify independent ML-DSA signatures with absent, empty and non-empty contexts.
+#[test]
+#[serial]
+fn ml_dsa_verify_wycheproof() -> TestResult {
+    use cryptoki::error::{Error, RvError};
+    use cryptoki::mechanism::dsa::{HedgeType, SignAdditionalContext};
+    use cryptoki::mechanism::MechanismType;
+    use cryptoki::object::{KeyType, MlDsaParameterSetType, ObjectClass};
+    use wycheproof::mldsa_verify::{TestFlag, TestName, TestSet};
+
+    let (pkcs11, slot) = init_pins();
+    if !pkcs11
+        .get_mechanism_list(slot)?
+        .contains(&MechanismType::ML_DSA)
+        || !pkcs11
+            .get_mechanism_info(slot, MechanismType::ML_DSA)?
+            .verify()
+    {
+        eprintln!("Skipping test: the token does not support CKM_ML_DSA verification");
+        pkcs11.finalize()?;
+        return Ok(());
+    }
+
+    let session = pkcs11.open_ro_session(slot)?;
+    for (name, parameter_set) in [
+        (TestName::MlDsa44Verify, MlDsaParameterSetType::ML_DSA_44),
+        (TestName::MlDsa65Verify, MlDsaParameterSetType::ML_DSA_65),
+        (TestName::MlDsa87Verify, MlDsaParameterSetType::ML_DSA_87),
+    ] {
+        let mut valid = 0;
+        let mut invalid = 0;
+        for group in TestSet::load(name)?.test_groups {
+            // Exercise the wrapper with ordinary keys and correctly sized signatures.
+            let mut tests = group
+                .tests
+                .iter()
+                .filter(|test| {
+                    matches!(
+                        test.flags.as_slice(),
+                        [TestFlag::ValidSignature] | [TestFlag::ModifiedSignature]
+                    )
+                })
+                .peekable();
+            if tests.peek().is_none() {
+                continue;
+            }
+
+            let key = session.create_object(&[
+                Attribute::Class(ObjectClass::PUBLIC_KEY),
+                Attribute::KeyType(KeyType::ML_DSA),
+                Attribute::ParameterSet(parameter_set.into()),
+                Attribute::Token(false),
+                Attribute::Verify(true),
+                Attribute::Value(group.pubkey.to_vec()),
+            ])?;
+            for test in tests {
+                let mechanism = Mechanism::MlDsa(SignAdditionalContext::new(
+                    HedgeType::Preferred,
+                    test.ctx.as_ref().map(AsRef::as_ref),
+                ));
+                let result = session.verify(&mechanism, key, &test.msg, &test.sig);
+                match (test.result, result) {
+                    (wycheproof::TestResult::Valid, Ok(())) => valid += 1,
+                    (
+                        wycheproof::TestResult::Invalid,
+                        Err(Error::Pkcs11(RvError::SignatureInvalid, Function::Verify)),
+                    ) => invalid += 1,
+                    (expected, actual) => panic!(
+                        "{name:?} case {}: expected {expected:?}, got {actual:?}",
+                        test.tc_id
+                    ),
+                }
+            }
+            session.destroy_object(key)?;
+        }
+        assert!(
+            valid > 0 && invalid > 0,
+            "Missing {name:?} verification cases"
+        );
+        println!("{name:?}: {valid} valid, {invalid} invalid");
+    }
+
+    session.close()?;
+    pkcs11.finalize()?;
+    Ok(())
+}
+
 /// Test AES-GCM encryption/decryption using Wycheproof test vectors
 #[test]
 #[serial]
